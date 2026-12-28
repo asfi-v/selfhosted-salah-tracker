@@ -1,0 +1,17 @@
+{
+  "name": "Salah Tracker",
+  "short_name": "Salah",
+  "description": "Self-hosted household prayer tracker with customizable timings.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1417",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/static/img/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

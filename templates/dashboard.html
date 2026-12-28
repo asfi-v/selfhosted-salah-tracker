@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}{{ active_user.name }} — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">{% if is_today %}Today{% else %}Selected Date{% endif %}</div>
+    <h2 class="page-title">{{ active_user.name }}'s Prayers</h2>
+    <p class="page-subtitle">{{ formatted_date }} &middot; {{ timezone_name }}</p>
+  </div>
+
+  <div class="date-bar" aria-label="Date navigation">
+    <a class="btn-ghost" href="{{ url_for('main.dashboard', date=prev_date) }}" title="Previous day">‹ Prev</a>
+    <form method="GET" action="{{ url_for('main.dashboard') }}">
+      <input id="prayer-date-input"
+             type="date"
+             name="date"
+             value="{{ selected_date }}"
+             max="{{ today_iso }}"
+             aria-label="Choose date">
+    </form>
+    {% if next_date %}
+      <a class="btn-ghost" href="{{ url_for('main.dashboard', date=next_date) }}" title="Next day">Next ›</a>
+      <a class="btn-primary" href="{{ url_for('main.dashboard') }}">Today</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not timings_ok %}
+  <div class="banner error">
+    Prayer timings could not be reached from Aladhan API right now. You can still log prayers normally; check your connection or retry in <a href="{{ url_for('main.settings_page') }}" style="text-decoration:underline;">Settings</a>.
+  </div>
+{% endif %}
+
+{% if reflection or next_prayer %}
+  <div class="status-strip">
+    {% if reflection %}
+      <div class="banner">{{ reflection }}</div>
+    {% endif %}
+    {% if next_prayer %}
+      <div class="banner next-up">
+        <small>Next Prayer</small>
+        <strong>{{ next_prayer.name }} &middot; {{ next_prayer.display_time }}</strong>
+        <span style="font-size:0.78rem; color:var(--muted);">in {{ next_prayer.eta }}</span>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<section class="progress-box">
+  <div class="progress-top">
+    <span>{% if is_today %}Daily progress{% else %}Progress for {{ selected_date }}{% endif %}</span>
+    <strong>{{ completed_count }} / 5 ({{ progress_pct }}%)</strong>
+  </div>
+  <div class="progress-track" role="progressbar" aria-valuenow="{{ completed_count }}" aria-valuemin="0" aria-valuemax="5">
+    <div class="progress-fill" style="width: {{ progress_pct }}%;"></div>
+  </div>
+</section>
+
+<section class="prayer-grid" aria-label="Daily prayers">
+  {% for prayer in prayers %}
+    <form class="prayer-form" method="POST" action="{{ url_for('main.toggle_prayer') }}">
+      <input type="hidden" name="prayer_name" value="{{ prayer.prayer_name }}">
+      <input type="hidden" name="prayer_date" value="{{ selected_date }}">
+      <button type="submit"
+              class="prayer-btn {% if prayer.completed %}is-done{% endif %}"
+              aria-pressed="{{ 'true' if prayer.completed else 'false' }}">
+        <span class="prayer-name">{{ prayer.prayer_name }}</span>
+        <span class="prayer-time">{{ display_times.get(prayer.prayer_name, '--:--') }}</span>
+        <span class="check-ring" aria-hidden="true">&#10003;</span>
+      </button>
+    </form>
+  {% endfor %}
+</section>
+
+{% if household %}
+  <section>
+    <div class="section-head">
+      <h3>{% if is_today %}Household Today{% else %}Household on {{ selected_date }}{% endif %}</h3>
+      <span style="font-size:0.78rem; color:var(--muted);">{{ location_label }}</span>
+    </div>
+    <div class="household-list">
+      {% for member in household %}
+        <div class="member-row {% if member.user_id == active_user.id %}is-me{% endif %}">
+          <div class="avatar {% if member.user_id != active_user.id %}muted{% endif %}">
+            {{ member.name[0].upper() }}
+          </div>
+          <div class="member-main">
+            <div class="member-name">{{ member.name }}</div>
+            <div class="pill-dots">
+              {% for pname in prayer_names %}
+                <span class="pill-dot {% if member.prayers.get(pname) %}done{% endif %}" title="{{ pname }}">
+                  {{ pname[0] }}
+                </span>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="member-score">
+            {{ member.completed }}/5
+            <small>prayers</small>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

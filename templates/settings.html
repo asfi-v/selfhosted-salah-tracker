@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">Configuration</div>
+    <h2 class="page-title">Settings</h2>
+    <p class="page-subtitle">Location, timezone, calculation rules, manual offsets, wall display, and household options.</p>
+  </div>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <a class="btn-ghost" href="{{ url_for('main.display_page') }}" target="_blank" rel="noopener">Open Display ↗</a>
+    <a class="btn-ghost" href="{{ url_for('main.dashboard') }}">← Back to Tracker</a>
+  </div>
+</div>
+
+{% if error %}
+  <div class="banner error">{{ error }}</div>
+{% endif %}
+{% if saved %}
+  <div class="banner success">Settings saved and today's timings refreshed.</div>
+{% endif %}
+{% if notice %}
+  <div class="banner {{ notice.type }}">{{ notice.text }}</div>
+{% endif %}
+
+<section class="card">
+  <h3>Today's Calculated Timings ({{ settings.timezone }})</h3>
+  {% if timings_ok %}
+    <div class="preview-strip">
+      {% for pname in prayer_names %}
+        <div class="preview-cell">
+          {{ pname }}
+          <strong>{{ preview_times[pname] }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="helper-text" style="color:#fca5a5;">Unable to fetch preview timings from Aladhan right now. Verify network connectivity or city/coordinate values.</p>
+  {% endif %}
+</section>
+
+<form method="POST" action="{{ url_for('main.settings_page') }}">
+  <section class="card">
+    <h3>Location</h3>
+    <div class="field">
+      <label for="location-mode">Lookup Mode</label>
+      <select id="location-mode" name="mode">
+        <option value="coords" {% if settings.mode == 'coords' %}selected{% endif %}>Latitude &amp; Longitude (most accurate)</option>
+        <option value="city" {% if settings.mode == 'city' %}selected{% endif %}>City &amp; Country</option>
+      </select>
+    </div>
+
+    <div id="coords-fields" class="field-grid">
+      <div class="field">
+        <label for="latitude">Latitude</label>
+        <input id="latitude" type="text" name="latitude" value="{{ settings.latitude }}" placeholder="e.g., 21.4225">
+      </div>
+      <div class="field">
+        <label for="longitude">Longitude</label>
+        <input id="longitude" type="text" name="longitude" value="{{ settings.longitude }}" placeholder="e.g., 39.8262">
+      </div>
+    </div>
+
+    <div id="city-fields" class="field-grid">
+      <div class="field">
+        <label for="city">City</label>
+        <input id="city" type="text" name="city" value="{{ settings.city }}" placeholder="e.g., Makkah">
+      </div>
+      <div class="field">
+        <label for="country">Country</label>
+        <input id="country" type="text" name="country" value="{{ settings.country }}" placeholder="e.g., Saudi Arabia">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Calculation &amp; Timezone</h3>
+    <div class="field-grid">
+      <div class="field">
+        <label for="timezone">Timezone (IANA)</label>
+        <input id="timezone" list="tz-suggestions" type="text" name="timezone" value="{{ settings.timezone }}" required>
+        <datalist id="tz-suggestions">
+          {% for tz in common_timezones %}
+            <option value="{{ tz }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div class="field">
+        <label for="school">Juristic School (Asr)</label>
+        <select id="school" name="school">
+          <option value="0" {% if settings.school == 0 %}selected{% endif %}>Shafi / Standard (Earlier Asr)</option>
+          <option value="1" {% if settings.school == 1 %}selected{% endif %}>Hanafi (Later Asr)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="method">Calculation Method</label>
+      <select id="method" name="method">
+        {% for mid, label in methods.items() %}
+          <option value="{{ mid }}" {% if settings.method == mid %}selected{% endif %}>{{ mid }} — {{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="side-section-label" style="margin-top:0.5rem;">Manual Adhan Offsets (minutes, -120 to +120)</div>
+    <div class="offset-grid">
+      {% for pname in prayer_names %}
+        <div class="field" style="margin-bottom:0;">
+          <label for="offset_{{ pname }}">{{ pname }}</label>
+          <input id="offset_{{ pname }}" type="number" min="-120" max="120" name="offset_{{ pname }}" value="{{ settings.offsets[pname] }}">
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Wall Display &amp; Reflections</h3>
+    <div class="field-grid">
+      <div class="field">
+        <label for="app_title">Tracker Title</label>
+        <input id="app_title" type="text" name="app_title" maxlength="48" value="{{ settings.app_title }}">
+      </div>
+      <div class="field">
+        <label for="time_format">Clock Format</label>
+        <select id="time_format" name="time_format">
+          <option value="24h" {% if settings.time_format == '24h' %}selected{% endif %}>24-hour (e.g., 17:45)</option>
+          <option value="12h" {% if settings.time_format == '12h' %}selected{% endif %}>12-hour (e.g., 5:45 PM)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field" style="max-width:220px;">
+      <label for="jumuah_time">Jumu'ah Time (24h HH:MM)</label>
+      <input id="jumuah_time" type="time" name="jumuah_time" value="{{ settings.jumuah_time }}" required>
+    </div>
+
+    <div class="side-section-label" style="margin-top:0.5rem;">Iqamah Delay After Adhan (minutes, 0 to 120)</div>
+    <div class="offset-grid" style="margin-bottom:0.8rem;">
+      {% for pname in prayer_names %}
+        <div class="field" style="margin-bottom:0;">
+          <label for="iqamah_{{ pname }}">{{ pname }}</label>
+          <input id="iqamah_{{ pname }}" type="number" min="0" max="120" name="iqamah_{{ pname }}" value="{{ settings.iqamah_offsets[pname] }}">
+        </div>
+      {% endfor %}
+    </div>
+
+    <label class="checkbox-row">
+      <input type="checkbox" name="show_reflections" {% if settings.show_reflections %}checked{% endif %}>
+      Show daily reflection banner on the tracker
+    </label>
+    <p class="helper-text">Active reflection provider (configured via environment): <strong>{{ reflection_mode }}</strong></p>
+  </section>
+
+  <button type="submit" class="btn-primary" style="width:100%; padding:0.75rem; font-size:0.95rem;">
+    Save Settings &amp; Refresh Timings
+  </button>
+</form>
+
+{% if is_admin %}
+  <section class="card danger-zone" style="margin-top:1.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <div>
+        <h3 style="margin-bottom:0.2rem;">Manage Profiles</h3>
+        <p class="helper-text" style="margin:0;">Signed in as admin <strong>{{ admin_username }}</strong>. Deleting a profile permanently removes its prayer history.</p>
+      </div>
+      <form method="POST" action="{{ url_for('main.admin_logout') }}">
+        <button type="submit" class="btn-ghost">Lock Admin</button>
+      </form>
+    </div>
+
+    <form method="POST" action="{{ url_for('main.add_user_admin') }}" style="display:flex; gap:0.5rem; margin:1rem 0;">
+      <input type="text" name="name" maxlength="40" placeholder="Add new household profile..." required style="flex:1;">
+      <button type="submit" class="btn-primary">Add</button>
+    </form>
+
+    {% if users %}
+      {% for u in users %}
+        <div class="profile-manage-row">
+          <span>{{ u.name }}</span>
+          <form method="POST"
+                class="js-confirm-delete"
+                data-confirm-name="{{ u.name }}"
+                action="{{ url_for('main.remove_user', user_id=u.id) }}">
+            <button type="submit" class="btn-danger">Delete</button>
+          </form>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="helper-text">No household profiles yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" style="margin-top:1rem;">
+    <h3>Admin Account</h3>
+    <p class="helper-text">Update the admin username or password used to unlock Manage Profiles.</p>
+    <form method="POST" action="{{ url_for('main.update_admin_account') }}">
+      <div class="field-grid">
+        <div class="field">
+          <label for="new_username">Admin Username</label>
+          <input id="new_username" type="text" name="new_username" minlength="3" maxlength="40" value="{{ admin_username }}" required>
+        </div>
+        <div class="field">
+          <label for="current_password">Current Password (required)</label>
+          <input id="current_password" type="password" name="current_password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label for="new_password">New Password (leave blank to keep)</label>
+          <input id="new_password" type="password" name="new_password" minlength="8" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm New Password</label>
+          <input id="confirm_password" type="password" name="confirm_password" minlength="8" autocomplete="new-password">
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">Update Admin Credentials</button>
+    </form>
+  </section>
+{% else %}
+  <section class="card" style="margin-top:1.5rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+    <div>
+      <h3 style="margin-bottom:0.2rem;">Manage Profiles (Admin Only)</h3>
+      <p class="helper-text" style="margin:0;">
+        {% if admin_configured %}
+          Sign in with your admin username and password to add or remove household profiles.
+        {% else %}
+          Set up an admin username and password to protect profile management.
+        {% endif %}
+      </p>
+    </div>
+    {% if admin_configured %}
+      <a class="btn-primary" href="{{ url_for('main.admin_login', next=url_for('main.settings_page')) }}">Admin Login</a>
+    {% else %}
+      <a class="btn-primary" href="{{ url_for('main.admin_setup', next=url_for('main.settings_page')) }}">Set Up Admin</a>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

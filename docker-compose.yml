@@ -1,0 +1,28 @@
+services:
+  salah-tracker:
+    build: .
+    container_name: salah-tracker
+    restart: unless-stopped
+    ports:
+      # Accessible on local Wi-Fi and reverse proxies.
+      # For proxy-only / Tailscale-only setups, change to "127.0.0.1:${APP_PORT:-5022}:5022".
+      - "${APP_PORT:-5022}:5022"
+    environment:
+      - TZ=${TZ:-UTC}
+      - PORT=5022
+      - DATA_DIR=/app/data
+      - SECRET_KEY=${SECRET_KEY:-}
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - REFLECTION_MODE=${REFLECTION_MODE:-builtin}
+      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_MODEL=${AI_MODEL:-}
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5022/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

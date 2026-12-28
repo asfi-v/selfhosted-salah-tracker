@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Welcome — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="welcome-wrap">
+  <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="{{ app_title }}">
+  <div class="salam">السَّلَامُ عَلَيْكُمْ</div>
+  <h2>{{ app_title }}</h2>
+  <p>Enter your name to create a profile or select an existing household member below.</p>
+
+  <div class="card">
+    <form class="welcome-form" method="POST" action="{{ url_for('main.join') }}">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <div class="field" style="margin-bottom:0;">
+        <label for="member-name">Profile Name</label>
+        <input id="member-name" type="text" name="name" maxlength="40" placeholder="e.g., Amina, Bilal, or Home Tablet" required autofocus>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%; padding:0.7rem;">Start Tracking →</button>
+    </form>
+  </div>
+
+  {% if users %}
+    <div>
+      <div class="side-section-label">Existing Household Profiles</div>
+      <div class="existing-users">
+        {% for u in users %}
+          <a class="btn-ghost" href="{{ url_for('main.switch_user', user_id=u.id, date=selected_date) }}">
+            {{ u.name }}
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="footer-note">
+    Configure coordinates, timezone, and calculation method anytime under <a href="{{ url_for('main.settings_page') }}" style="color:var(--emerald);">Settings</a>.
+  </div>
+</div>
+{% endblock %}

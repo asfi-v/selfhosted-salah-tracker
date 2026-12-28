@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'setup' %}Create Admin{% else %}Admin Login{% endif %} — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">Profile Administration</div>
+    <h2 class="page-title">{% if mode == 'setup' %}Set Up Admin Account{% else %}Admin Login{% endif %}</h2>
+    <p class="page-subtitle">
+      {% if mode == 'setup' %}
+        Create the admin username and password required to unlock Manage Profiles.
+      {% else %}
+        Sign in with the admin username and password to manage household profiles.
+      {% endif %}
+    </p>
+  </div>
+  <a class="btn-ghost" href="{{ url_for('main.settings_page') }}">← Back to Settings</a>
+</div>
+
+{% if error %}
+  <div class="banner error">{{ error }}</div>
+{% endif %}
+
+<section class="card" style="max-width:460px;">
+  <form method="POST" action="{% if mode == 'setup' %}{{ url_for('main.admin_setup') }}{% else %}{{ url_for('main.admin_login') }}{% endif %}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="field">
+      <label for="admin-username">Username</label>
+      <input id="admin-username" type="text" name="username" minlength="3" maxlength="40" autocomplete="username" required autofocus>
+    </div>
+    <div class="field">
+      <label for="admin-password">Password</label>
+      <input id="admin-password" type="password" name="password" minlength="8" autocomplete="{% if mode == 'setup' %}new-password{% else %}current-password{% endif %}" required>
+    </div>
+    {% if mode == 'setup' %}
+      <div class="field">
+        <label for="admin-confirm">Confirm Password</label>
+        <input id="admin-confirm" type="password" name="confirm_password" minlength="8" autocomplete="new-password" required>
+      </div>
+    {% endif %}
+    <button type="submit" class="btn-primary" style="width:100%; padding:0.7rem;">
+      {% if mode == 'setup' %}Create Admin &amp; Unlock{% else %}Unlock Manage Profiles{% endif %}
+    </button>
+  </form>
+</section>
+{% endblock %}

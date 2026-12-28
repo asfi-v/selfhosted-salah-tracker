@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Analytics — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">Consistency Report</div>
+    <h2 class="page-title">{{ active_user.name }}'s Analytics</h2>
+    <p class="page-subtitle">Last 30 days &middot; {{ timezone_name }}</p>
+  </div>
+  <a class="btn-ghost" href="{{ url_for('main.dashboard') }}">← Back to Today</a>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <span>Current Streak</span>
+    <strong>{{ stats.current_streak }}d</strong>
+  </div>
+  <div class="kpi-card">
+    <span>Best Streak</span>
+    <strong>{{ stats.best_streak }}d</strong>
+  </div>
+  <div class="kpi-card">
+    <span>30-Day Rate</span>
+    <strong>{{ stats.completion_30_pct }}%</strong>
+  </div>
+  <div class="kpi-card">
+    <span>Today</span>
+    <strong>{{ stats.today_count }}/5</strong>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Last 7 Days</h3>
+  <div class="chart-7">
+    {% for item in stats.trend_7 %}
+      <div class="bar-col" title="{{ item.date }}: {{ item.total }}/5">
+        <span class="bar-val">{{ item.total }}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="height: {{ (item.total / 5 * 100)|int }}%;"></div>
+        </div>
+        <span class="bar-day">{{ item.day }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h3>30-Day Breakdown by Prayer</h3>
+  {% for pname in prayer_names %}
+    {% set rate = stats.per_prayer[pname] %}
+    <div class="prayer-rate-row">
+      <span>{{ pname }}</span>
+      <div class="progress-track">
+        <div class="progress-fill" style="width: {{ rate.pct }}%;"></div>
+      </div>
+      <strong>{{ rate.pct }}%</strong>
+    </div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h3>30-Day Heatmap</h3>
+  <div class="heatmap-wrap">
+    {% for pname in prayer_names %}
+      <div class="heatmap-row">
+        <div class="heatmap-label">{{ pname }}</div>
+        {% for cell in stats.heatmap[pname] %}
+          <div class="heat-cell {% if cell.completed %}done{% endif %}"
+               title="{{ cell.label }} ({{ cell.date }}) — {{ pname }}: {{ 'Logged' if cell.completed else 'Not logged' }}"></div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <p class="helper-text">Hover or tap any square to inspect the date. Past entries added via the date picker appear automatically.</p>
+</section>
+{% endblock %}

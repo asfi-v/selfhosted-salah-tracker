@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10b981">
+  <title>{% block title %}{{ app_title }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <header class="mobile-header">
+    <a class="mobile-brand" href="{{ url_for('main.dashboard') }}">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">
+      <span>{{ app_title }}</span>
+    </a>
+    {% if active_user and users|length > 1 %}
+      <select id="mobile-user-switch" class="mobile-switcher" aria-label="Switch household profile">
+        {% for u in users %}
+          <option value="{{ url_for('main.switch_user', user_id=u.id, date=selected_date) }}" {% if u.id == active_user.id %}selected{% endif %}>
+            {{ u.name }}
+          </option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('main.dashboard') }}">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">
+        <div class="brand-text">
+          <h1>{{ app_title }}</h1>
+          <span>Self-hosted daily tracker</span>
+        </div>
+      </a>
+
+      {% if active_user %}
+        <section>
+          <div class="side-section-label">Active Profile</div>
+          <div class="active-card">
+            <div class="avatar">{{ active_user.name[0].upper() }}</div>
+            <div class="active-meta">
+              <strong>{{ active_user.name }}</strong>
+              <span>{% if selected_date %}Viewing {{ selected_date }}{% else %}Household member{% endif %}</span>
+            </div>
+          </div>
+        </section>
+
+        {% if users|length > 1 %}
+          <section>
+            <div class="side-section-label">Switch User</div>
+            <div class="switch-list">
+              {% for u in users %}
+                {% if u.id != active_user.id %}
+                  <div class="switch-row">
+                    <a class="switch-identity" href="{{ url_for('main.switch_user', user_id=u.id, date=selected_date) }}">
+                      <div class="avatar muted sm">{{ u.name[0].upper() }}</div>
+                      <span>{{ u.name }}</span>
+                    </a>
+                    <a class="switch-pill" href="{{ url_for('main.switch_user', user_id=u.id, date=selected_date) }}">Switch →</a>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+      {% else %}
+        <section class="banner">
+          Keep daily prayers consistent as a household. Add a profile to start logging locally with zero sign-up passwords.
+        </section>
+      {% endif %}
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+	<a href="{{ url_for('main.display_page') }}" class="nav-item">
+          <span>Display</span>
+        </a>
+        <a href="{{ url_for('main.dashboard') }}" class="nav-item {% if active_nav == 'today' %}active{% endif %}">
+          <span>Today</span>
+        </a>
+        {% if active_user %}
+          <a href="{{ url_for('main.analytics') }}" class="nav-item {% if active_nav == 'analytics' %}active{% endif %}">
+            <span>Analytics</span>
+          </a>
+        {% endif %}
+        <a href="{{ url_for('main.settings_page') }}" class="nav-item {% if active_nav == 'settings' %}active{% endif %}">
+          <span>Settings</span>
+        </a>
+        {% if active_user %}
+          <a href="{{ url_for('main.logout') }}" class="nav-item">
+            <span>Logout</span>
+          </a>
+        {% endif %}
+      </nav>
+    </aside>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% if active_user %}
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <a href="{{ url_for('main.dashboard') }}" class="{% if active_nav == 'today' %}active{% endif %}">Today</a>
+      <a href="{{ url_for('main.analytics') }}" class="{% if active_nav == 'analytics' %}active{% endif %}">Analytics</a>
+      <a href="{{ url_for('main.settings_page') }}" class="{% if active_nav == 'settings' %}active{% endif %}">Settings</a>
+      <a href="{{ url_for('main.logout') }}">Logout</a>
+    </nav>
+  {% else %}
+    <nav class="mobile-nav" aria-label="Mobile navigation" style="grid-template-columns: repeat(2, 1fr);">
+      <a href="{{ url_for('main.dashboard') }}" class="{% if active_nav == 'today' %}active{% endif %}">Home</a>
+      <a href="{{ url_for('main.settings_page') }}" class="{% if active_nav == 'settings' %}active{% endif %}">Settings</a>
+    </nav>
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

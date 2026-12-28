@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prayer Times Display</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <style>
+    :root {
+      --bg: #f8f7ee;
+      --surface: #ffffff;
+      --border: #dfe4da;
+      --green: #008055;
+      --green-soft: #e6f4ec;
+      --green-mid: #10b981;
+      --text: #1b2722;
+      --muted: #6c7772;
+      --past: #9aa39f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 26px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: end;
+      gap: 16px;
+    }
+    .brand { color: var(--green); font-size: 1.35rem; font-weight: 800; margin-bottom: 4px; }
+    .clock {
+      font-size: clamp(2.8rem, 6vw, 5.2rem);
+      font-weight: 800;
+      line-height: 0.94;
+      letter-spacing: -2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .clock .sec { font-size: 0.42em; color: var(--muted); font-weight: 600; margin-left: 6px; letter-spacing: 0; }
+    .clock .ampm { font-size: 0.34em; color: var(--green); font-weight: 800; margin-left: 6px; letter-spacing: 0; }
+
+    .weather-mini {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      color: var(--muted);
+      padding-bottom: 10px;
+    }
+    .weather-mini .cur { font-size: 1.9rem; font-weight: 800; color: var(--text); }
+    .weather-mini .ico { font-size: 1.7rem; }
+
+    .date-box { text-align: right; line-height: 1.35; }
+    .date-box .greg { font-size: clamp(1.1rem, 1.8vw, 1.5rem); font-weight: 700; }
+    .date-box .hijri, .date-box .loc { color: var(--muted); font-size: 1.05rem; }
+
+    .banner {
+      background: var(--green-soft);
+      border: 2px solid var(--green);
+      border-radius: 16px;
+      padding: 14px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    .banner .eyebrow {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--green);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .banner .next-name { font-size: clamp(1.5rem, 2.8vw, 2.2rem); font-weight: 800; color: var(--green); }
+    .banner .countdown {
+      font-size: clamp(1.8rem, 3.6vw, 2.8rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+    .banner .now { text-align: right; font-size: 1.08rem; color: var(--muted); line-height: 1.3; }
+    .banner .now strong { color: var(--text); }
+
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(330px, 1fr);
+      gap: 20px;
+      min-height: 0;
+    }
+    .prayer-head, .prayer-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr 1.25fr;
+      align-items: center;
+      padding: 0 22px;
+    }
+    .prayer-head {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .prayer-list { display: flex; flex-direction: column; gap: 11px; }
+    .prayer-row {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 15px;
+      padding: 15px 22px;
+      font-size: clamp(1.2rem, 2.15vw, 1.85rem);
+      font-weight: 700;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .prayer-row.past { color: var(--past); background: #fcfcf7; }
+    .prayer-row.active {
+      background: var(--green-soft);
+      border: 2px solid var(--green);
+      box-shadow: 0 4px 18px rgba(0, 128, 85, 0.14);
+    }
+    .prayer-row.active .p-name { color: var(--green); }
+    .p-ends { color: var(--muted); font-size: 0.9em; line-height: 1.1; }
+    .p-ends small { display: block; font-size: 0.44em; font-weight: 600; color: var(--muted); margin-top: 3px; }
+
+    /* Right Carousel Panel */
+    .side-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(27, 39, 34, 0.04);
+    }
+    .side-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .side-title { color: var(--green); font-size: 1.3rem; font-weight: 800; }
+    .dots { display: flex; gap: 6px; }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 99px;
+      border: none;
+      background: #cfd7d2;
+      cursor: pointer;
+      padding: 0;
+      transition: all 0.25s ease;
+    }
+    .dot.active { width: 24px; background: var(--green); }
+
+    .slides { flex: 1; position: relative; min-height: 310px; }
+    .slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform: translateX(18px);
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .slide.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .kpi {
+      background: var(--green-soft);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .kpi strong { display: block; font-size: 1.25rem; color: var(--green); font-weight: 800; }
+    .kpi span { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .member-row {
+      background: #f9faf6;
+      border: 1px solid #ebeee7;
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .member-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 1.02rem; }
+    .badge {
+      font-size: 0.74rem;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-left: 6px;
+      font-weight: 700;
+    }
+    .score { color: var(--green); font-variant-numeric: tabular-nums; }
+    .bar-bg { height: 9px; background: #e3e8e4; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--green-mid)); border-radius: 99px; }
+
+    .matrix-row {
+      display: grid;
+      grid-template-columns: 88px repeat(7, 1fr);
+      gap: 5px;
+      align-items: center;
+      font-size: 0.9rem;
+      padding: 7px 4px;
+      border-bottom: 1px solid #eef0ea;
+    }
+    .matrix-day { text-align: center; font-weight: 700; color: var(--muted); font-size: 0.76rem; }
+    .day-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+    .pdot { width: 6px; height: 6px; border-radius: 50%; background: #dde2dd; }
+    .pdot.on { background: var(--green); }
+    .legend { font-size: 0.74rem; color: var(--muted); text-align: center; margin-top: auto; }
+
+    .vbars {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      height: 118px;
+      align-items: end;
+      padding: 10px 8px 6px;
+      background: #f9faf6;
+      border-radius: 12px;
+      border: 1px solid #ebeee7;
+    }
+    .vbar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; }
+    .vbar-track { width: 100%; flex: 1; background: #e3e8e4; border-radius: 7px; display: flex; align-items: flex-end; overflow: hidden; }
+    .vbar-fill { width: 100%; background: linear-gradient(180deg, var(--green-mid), var(--green)); border-radius: 7px; }
+    .vbar-lbl { font-size: 0.74rem; color: var(--muted); font-weight: 700; }
+
+    .pbreak-row { display: grid; grid-template-columns: 74px 1fr 44px; gap: 8px; align-items: center; font-size: 0.92rem; font-weight: 700; }
+    .pbreak-pct { text-align: right; color: var(--green); font-variant-numeric: tabular-nums; }
+
+    .wx-row {
+      display: grid;
+      grid-template-columns: 48px 34px 44px 36px 1fr 36px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 6px;
+      border-bottom: 1px solid #eef0ea;
+      font-weight: 600;
+      font-size: 0.98rem;
+    }
+    .wx-rain { font-size: 0.8rem; color: #2563eb; text-align: right; }
+    .wx-track { height: 7px; border-radius: 99px; background: #e7ebe5; position: relative; }
+    .wx-bar { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #f59e0b); }
+    .wx-attr { font-size: 0.72rem; color: var(--muted); text-align: right; margin-top: auto; }
+
+    .reflection-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 18px;
+      background: linear-gradient(160deg, var(--green-soft), #f4faf6);
+      border: 1px solid #cce6d8;
+      border-radius: 16px;
+      gap: 16px;
+    }
+    .reflection-box blockquote { font-size: 1.32rem; font-weight: 650; line-height: 1.48; color: var(--text); }
+    .reflection-box .sub { color: var(--green); font-weight: 800; font-size: 0.96rem; }
+
+    .progress-wrap { height: 4px; background: #edf0eb; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .progress-bar { height: 100%; width: 0%; background: var(--green); }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      flex-wrap: wrap;
+    }
+    footer strong { color: var(--text); }
+    .footer-tools { display: flex; align-items: center; gap: 14px; }
+    .kiosk-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .kiosk-btn:hover { border-color: var(--green); color: var(--green); }
+
+    @media (max-width: 1000px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .top-bar { grid-template-columns: 1fr auto; }
+      .weather-mini { display: none; }
+      .banner { grid-template-columns: 1fr; text-align: center; }
+      .banner .now { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div>
+      <div class="brand" id="brand-title">Prayer Times</div>
+      <div class="clock"><span id="clk-hm">--:--</span><span class="sec" id="clk-s">--</span><span class="ampm" id="clk-ap"></span></div>
+    </div>
+    <div class="weather-mini" id="weather-mini"></div>
+    <div class="date-box">
+      <div class="greg" id="greg-date"></div>
+      <div class="hijri" id="hijri-date"></div>
+      <div class="loc" id="loc-label">{{ location_label }}</div>
+    </div>
+  </header>
+
+  <section class="banner">
+    <div>
+      <div class="eyebrow">Next Prayer</div>
+      <div class="next-name" id="next-prayer">--</div>
+    </div>
+    <div class="countdown" id="countdown">- 0:00:00</div>
+    <div class="now" id="now-prayer">Now: <strong>--</strong></div>
+  </section>
+
+  <main class="main-grid">
+    <section>
+      <div class="prayer-head">
+        <div>Prayer</div><div>Adhan</div><div>Iqamah</div><div>Ends</div>
+      </div>
+      <div class="prayer-list" id="prayer-list"></div>
+    </section>
+
+    <aside class="side-card" id="carousel">
+      <div class="side-head">
+        <div class="side-title" id="slide-title">Family prayers this week</div>
+        <div class="dots" id="dots"></div>
+      </div>
+      <div class="slides" id="slides"></div>
+      <div class="progress-wrap"><div class="progress-bar" id="slide-progress"></div></div>
+    </aside>
+  </main>
+
+  <footer>
+    <div id="method-label">Prayer Times</div>
+    <div class="footer-tools">
+      <span id="sun-times"></span>
+      <button type="button" class="kiosk-btn" id="fs-btn" title="Toggle fullscreen">⛶ Fullscreen</button>
+      <a href="{{ url_for('main.dashboard') }}" class="kiosk-btn" style="text-decoration:none;">← Tracker</a>
+    </div>
+  </footer>
+
+  <script>
+    const SLIDE_MS = 10000;
+    const TITLES = [
+      "Family prayers this week",
+      "7-day prayer heatmap",
+      "Daily & prayer breakdown",
+      "7-day weather forecast",
+      "Daily reminder",
+    ];
+    let slideIdx = 0;
+    let paused = false;
+    let slideStart = Date.now();
+    let nextIso = null;
+    let clockFormat = "12h";
+    let serverOffsetMs = 0;
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+    ));
+
+    function wmoIcon(code) {
+      if (code === 0) return "☀️";
+      if (code === 1 || code === 2) return "⛅";
+      if (code === 3) return "☁️";
+      if (code === 45 || code === 48) return "🌫️";
+      if (code >= 51 && code <= 67) return "🌧️";
+      if (code >= 71 && code <= 77) return "❄️";
+      if (code >= 80 && code <= 82) return "🌦️";
+      if (code >= 95) return "⛈️";
+      return "☁️";
+    }
+
+    function updateClock() {
+      const now = new Date(Date.now() + serverOffsetMs);
+      let h = now.getHours();
+      if (clockFormat === "12h") {
+        const ap = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        document.getElementById("clk-hm").textContent = `${h}:${String(now.getMinutes()).padStart(2, "0")}`;
+        document.getElementById("clk-ap").textContent = ap;
+      } else {
+        document.getElementById("clk-hm").textContent = `${String(h).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        document.getElementById("clk-ap").textContent = "";
+      }
+      document.getElementById("clk-s").textContent = String(now.getSeconds()).padStart(2, "0");
+
+      if (nextIso) {
+        const diff = Math.max(0, Math.floor((new Date(nextIso).getTime() - (Date.now() + serverOffsetMs)) / 1000));
+        const hrs = Math.floor(diff / 3600);
+        const mins = Math.floor((diff % 3600) / 60);
+        const secs = diff % 60;
+        document.getElementById("countdown").textContent =
+          `- ${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+    }
+
+    function renderDots() {
+      document.getElementById("dots").innerHTML = TITLES.map((_, i) =>
+        `<button class="dot ${i === slideIdx ? "active" : ""}" aria-label="Slide ${i + 1}" data-i="${i}"></button>`
+      ).join("");
+      document.querySelectorAll(".dot").forEach((btn) => {
+        btn.onclick = () => showSlide(Number(btn.dataset.i));
+      });
+    }
+
+    function showSlide(i) {
+      slideIdx = (i + TITLES.length) % TITLES.length;
+      slideStart = Date.now();
+      document.getElementById("slide-title").textContent = TITLES[slideIdx];
+      document.querySelectorAll(".slide").forEach((el, idx) => el.classList.toggle("active", idx === slideIdx));
+      renderDots();
+    }
+
+    function tickCarousel() {
+      if (!paused) {
+        const pct = Math.min(100, ((Date.now() - slideStart) / SLIDE_MS) * 100);
+        document.getElementById("slide-progress").style.width = `${pct}%`;
+        if (pct >= 100) showSlide(slideIdx + 1);
+      }
+      requestAnimationFrame(tickCarousel);
+    }
+
+    async function loadDisplay() {
+      try {
+        const qs = window.location.search || "";
+        const res = await fetch(`/api/v1/display${qs}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+
+        clockFormat = d.time_format || "12h";
+        nextIso = d.next_iso;
+        if (d.server_now_iso) {
+          serverOffsetMs = new Date(d.server_now_iso).getTime() - Date.now();
+        }
+
+        document.getElementById("brand-title").textContent = `${d.app_title} — Prayer Times`;
+        document.getElementById("greg-date").textContent = d.gregorian || "";
+        document.getElementById("hijri-date").textContent = d.hijri || "";
+        document.getElementById("loc-label").textContent = d.location || "";
+        document.getElementById("next-prayer").textContent = `${d.next_prayer} ${d.next_time}`;
+        document.getElementById("now-prayer").innerHTML = d.current_prayer
+          ? `Now: <strong>${esc(d.current_prayer)}</strong><br>Ends at ${esc(d.current_ends)}`
+          : `Next window opens at <strong>${esc(d.next_time)}</strong>`;
+        document.getElementById("method-label").textContent = d.method || "";
+        document.getElementById("sun-times").innerHTML =
+          `Sunrise <strong>${esc(d.sunrise)}</strong> &nbsp; Sunset <strong>${esc(d.sunset)}</strong> &nbsp; Jumu'ah <strong>${esc(d.jumuah)}</strong>`;
+
+        document.getElementById("prayer-list").innerHTML = (d.prayers || []).map((p) => `
+          <div class="prayer-row ${esc(p.state)}">
+            <div class="p-name">${esc(p.name)}</div>
+            <div>${esc(p.adhan)}</div>
+            <div>${esc(p.iqamah)}</div>
+            <div class="p-ends">${esc(p.ends)}<small>${esc(p.note)}</small></div>
+          </div>
+        `).join("");
+
+        const w = d.weather || {};
+        if (w.current && w.current.temp !== null) {
+          document.getElementById("weather-mini").innerHTML =
+            `<span>${esc(w.today_min)}°</span><span class="ico">${wmoIcon(w.current.weather_code)}</span>` +
+            `<span class="cur">${esc(w.current.temp)}°</span><span>${esc(w.today_max)}°</span>`;
+        } else {
+          document.getElementById("weather-mini").innerHTML = "";
+        }
+
+        const fam = d.family || { members: [], days: [], daily_totals: [], per_prayer: [] };
+
+        // Slide 1: Leaderboard & KPIs
+        const s1Kpis = `
+          <div class="kpi-strip">
+            <div class="kpi"><strong>${fam.family_pct ?? 0}%</strong><span>Week Rate</span></div>
+            <div class="kpi"><strong>${fam.family_total ?? 0}/${fam.family_possible ?? 0}</strong><span>Logged</span></div>
+            <div class="kpi"><strong>${(fam.members || []).length}</strong><span>Members</span></div>
+          </div>`;
+        const s1Rows = (fam.members || []).length
+          ? fam.members.map((m) => `
+              <div class="member-row">
+                <div class="member-top">
+                  <span>${esc(m.name)}${m.streak > 0 ? `<span class="badge">🔥 ${m.streak}d</span>` : ""}</span>
+                  <span class="score">${m.total}/${m.possible} (${m.pct}%)</span>
+                </div>
+                <div class="bar-bg"><div class="bar-fill" style="width:${m.pct}%"></div></div>
+              </div>`).join("")
+          : `<p style="color:var(--muted);padding:12px 4px;">No prayer logs recorded yet this week.</p>`;
+
+        // Slide 2: 7-day Matrix Heatmap
+        const s2Head = `<div class="matrix-row"><div></div>${(fam.days || []).map((dy) => `<div class="matrix-day">${esc(dy.day)}</div>`).join("")}</div>`;
+        const s2Rows = (fam.members || []).length
+          ? fam.members.map((m) => `
+              <div class="matrix-row">
+                <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.name)}</strong>
+                ${m.grid.map((dayArr) => `<div class="day-dots">${dayArr.map((on) => `<span class="pdot ${on ? "on" : ""}"></span>`).join("")}</div>`).join("")}
+              </div>`).join("") + `<div class="legend">Each day shows 5 dots: Fajr · Dhuhr · Asr · Maghrib · Isha</div>`
+          : `<p style="color:var(--muted);padding:12px 4px;">Add household profiles to view the 7-day heatmap.</p>`;
+
+        // Slide 3: Daily Bars + Per-Prayer Breakdown
+        const s3Bars = `<div class="vbars">${(fam.daily_totals || []).map((dy) => {
+          const pct = dy.possible ? Math.round((dy.completed / dy.possible) * 100) : 0;
+          return `<div class="vbar-col">
+            <div class="vbar-track" title="${dy.completed}/${dy.possible}"><div class="vbar-fill" style="height:${pct}%"></div></div>
+            <div class="vbar-lbl">${esc(dy.day)}</div>
+          </div>`;
+        }).join("")}</div>`;
+        const s3Prayers = (fam.per_prayer || []).map((p) => `
+          <div class="pbreak-row">
+            <span>${esc(p.name)}</span>
+            <div class="bar-bg"><div class="bar-fill" style="width:${p.pct}%"></div></div>
+            <span class="pbreak-pct">${p.pct}%</span>
+          </div>`).join("");
+
+        // Slide 4: 7-day Weather Forecast
+        const days = w.days || [];
+        let s4 = `<p style="color:var(--muted);padding:12px 4px;">Weather forecast unavailable right now.</p>`;
+        if (days.length) {
+          const lo = Math.min(...days.map((x) => x.min ?? 25));
+          const hi = Math.max(...days.map((x) => x.max ?? 32));
+          const span = Math.max(1, hi - lo);
+          s4 = days.map((dy) => {
+            const left = (((dy.min ?? lo) - lo) / span) * 100;
+            const width = Math.max(12, (((dy.max ?? hi) - (dy.min ?? lo)) / span) * 100);
+            return `<div class="wx-row">
+              <span>${esc(dy.label)}</span>
+              <span>${wmoIcon(dy.weather_code)}</span>
+              <span class="wx-rain">${dy.rain != null ? `${dy.rain}%` : ""}</span>
+              <span>${esc(dy.min)}°</span>
+              <div class="wx-track"><div class="wx-bar" style="left:${left}%;width:${width}%"></div></div>
+              <span style="text-align:right">${esc(dy.max)}°</span>
+            </div>`;
+          }).join("") + `<div class="wx-attr">Forecast: ${esc(w.location || d.location)} · Open-Meteo (CC BY 4.0)</div>`;
+        }
+
+        // Slide 5: Daily Reflection
+        const s5 = `
+          <div class="reflection-box">
+            <blockquote>“${esc(d.reflection)}”</blockquote>
+            <div class="sub">Jumu'ah Prayer · ${esc(d.jumuah)}</div>
+          </div>`;
+
+        document.getElementById("slides").innerHTML = [
+          s1Kpis + s1Rows,
+          s2Head + s2Rows,
+          s3Bars + s3Prayers,
+          s4,
+          s5,
+        ].map((html, i) => `<div class="slide ${i === slideIdx ? "active" : ""}">${html}</div>`).join("");
+      } catch (err) {
+        console.error("Display refresh failed:", err);
+      }
+    }
+
+    const box = document.getElementById("carousel");
+    box.addEventListener("mouseenter", () => (paused = true));
+    box.addEventListener("mouseleave", () => (paused = false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") showSlide(slideIdx + 1);
+      if (e.key === "ArrowLeft") showSlide(slideIdx - 1);
+    });
+    document.getElementById("fs-btn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    renderDots();
+    updateClock();
+    setInterval(updateClock, 1000);
+    loadDisplay();
+    setInterval(loadDisplay, 60000);
+    requestAnimationFrame(tickCarousel);
+  </script>
+</body>
+</html>
